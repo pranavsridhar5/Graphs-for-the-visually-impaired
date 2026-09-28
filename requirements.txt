@@ -1,0 +1,16 @@
+# Web framework
+Flask==3.1.1
+
+# NLP / math parsing
+sympy==1.14.0
+word2number==1.1
+
+# Safe expression evaluator (replaces eval)
+asteval==1.0.10
+
+# Graph data computation and debug PNG
+numpy==2.5.3
+Pillow==12.3.0
+
+# Audio sonification (writes WAV file served to the browser)
+scipy==1.15.3
