@@ -1,38 +1,231 @@
-.div_container {
-    position :relative
+/* ── Reset & base ───────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+    --bg:        #0f1117;
+    --surface:   #1a1d27;
+    --border:    #2a2d3a;
+    --text:      #e8eaf0;
+    --muted:     #6b7280;
+    --accent:    #6366f1;
+    --accent-h:  #818cf8;
+    --danger:    #ef4444;
+    --recording: #22c55e;
+    --font:      -apple-system, "Segoe UI", system-ui, sans-serif;
+    --mono:      "SF Mono", "Fira Code", "Consolas", monospace;
+    --top-h:     88px;
 }
 
-.div_c1 {
-    position : absolute;
-    left : 0
+html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.6;
 }
 
-.div_c2 {
-    position : absolute;
-    left : 34%
+/* ── Top bar ────────────────────────────────────────────────── */
+#top-bar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: var(--top-h);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 24px;
+    z-index: 10;
 }
 
-.div_c3 {
-    position : absolute;
-    right : 0
+#input-row {
+    display: flex;
+    gap: 10px;
 }
 
-.div_footer {
-    padding-top : 240px
+#eq-input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    padding: 8px 14px;
+    outline: none;
+    transition: border-color 0.15s;
 }
+#eq-input:focus { border-color: var(--accent); }
+#eq-input::placeholder { color: var(--muted); }
 
-.div-image {
-    padding-top : 70px;
-    width : 10%;
-    height : 100%
+#eq-submit {
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 8px 20px;
+    transition: background 0.15s;
 }
+#eq-submit:hover { background: var(--accent-h); }
 
-.img {
-    padding-left : 300%;
-}
-
-.div-h1 {
-    padding-top : 20px;
-    text-align: center;
+#range-row {
+    display: flex;
     align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+}
+.range-label { font-weight: 600; color: var(--text); }
+.range-val   { font-family: var(--mono); color: var(--accent-h); min-width: 48px; }
+.range-sep   { color: var(--muted); }
+
+/* ── Mic zone ───────────────────────────────────────────────── */
+#mic-zone {
+    position: fixed;
+    top: var(--top-h);
+    left: 0; right: 0;
+    /* leaves room for the results panel */
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s;
+}
+#mic-zone:hover   { background: rgba(99,102,241,0.04); }
+#mic-zone.active  { background: rgba(34,197,94,0.06); }
+
+#mic-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    pointer-events: none;
+}
+
+#mic-icon {
+    width: 80px;
+    height: 80px;
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+    transition: stroke 0.2s, transform 0.2s;
+}
+#mic-zone.active #mic-icon {
+    stroke: var(--recording);
+    transform: scale(1.15);
+}
+
+#mic-label {
+    color: var(--muted);
+    font-size: 14px;
+    letter-spacing: 0.01em;
+}
+#mic-zone.active #mic-label { color: var(--recording); }
+
+#mic-status {
+    color: var(--accent-h);
+    font-size: 13px;
+    min-height: 20px;
+    font-style: italic;
+}
+
+/* ── Graph panel ────────────────────────────────────────────── */
+#graph-wrap {
+    position: fixed;
+    top: var(--top-h);
+    left: 0; right: 0;
+    height: calc(55vh - var(--top-h));
+    display: none;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    z-index: 5;
+}
+#graph-wrap.visible { display: block; }
+#graph-plot { width: 100%; height: 100%; }
+
+/* push mic-zone down when graph is visible */
+#mic-zone.graph-shown { top: 55vh; }
+
+/* ── Results panel ──────────────────────────────────────────── */
+#results {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    max-height: 40vh;
+    overflow-y: auto;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    /* hidden when empty */
+    transition: max-height 0.25s ease;
+}
+#results:empty { max-height: 0; padding: 0; border-top: none; }
+
+/* ── Result card ────────────────────────────────────────────── */
+.result-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    animation: slide-in 0.18s ease;
+}
+
+@keyframes slide-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.result-code {
+    flex: 1;
+    font-family: var(--mono);
+    font-size: 15px;
+    color: var(--accent-h);
+    background: rgba(99,102,241,0.08);
+    border: 1px solid rgba(99,102,241,0.2);
+    border-radius: 6px;
+    padding: 8px 14px;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+.result-play,
+.result-remove {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.result-play:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+.result-remove:hover {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
 }

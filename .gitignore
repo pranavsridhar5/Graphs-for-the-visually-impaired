@@ -1,0 +1,47 @@
+# ── Virtual environments ─────────────────────────────────────
+gvenv/
+venv/
+env/
+.venv/
+.env/
+
+# ── Python bytecode & caches ─────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# ── Distribution / packaging ─────────────────────────────────
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+
+# ── Unit test / coverage ─────────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ── Environment / secrets ────────────────────────────────────
+.env
+*.env
+.env.local
+
+# ── IDE / editor ─────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ── Generated static assets (overwritten on every run) ───────
+static/output.wav
+static/eoutput.wav
+static/graph.png
+
+# ── Misc ─────────────────────────────────────────────────────
+nothing
