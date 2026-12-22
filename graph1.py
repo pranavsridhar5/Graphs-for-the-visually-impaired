@@ -14,6 +14,21 @@ SAMPLE_RATE = 24100
 WAV_PATH = 'static/output.wav'
 
 
+def make_interpreter():
+    """Create an asteval Interpreter with extra trig helpers (cot, sec, csc)."""
+    aeval = Interpreter()
+
+    def _safe_recip(trig_fn, val):
+        denom = trig_fn(val)
+        return float("nan") if abs(denom) < 1e-12 else float(1.0 / denom)
+
+    aeval.symtable["cot"] = lambda v: _safe_recip(np.tan, v)
+    aeval.symtable["sec"] = lambda v: _safe_recip(np.cos, v)
+    aeval.symtable["csc"] = lambda v: _safe_recip(np.sin, v)
+    aeval.symtable["cosec"] = aeval.symtable["csc"]
+    return aeval
+
+
 def run(func):
     """
     Evaluate func (a Python math expression string in x) over [X_MIN, X_MAX].
@@ -25,7 +40,7 @@ def run(func):
     Also writes static/output.wav for the browser to play.
     Raises ValueError if the expression produces no valid points.
     """
-    aeval = Interpreter()
+    aeval = make_interpreter()
 
     x_vals = []
     y_vals = []

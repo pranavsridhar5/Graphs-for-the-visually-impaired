@@ -119,7 +119,9 @@ function renderGraph(expression, graphData) {
 
 // ── API call ──────────────────────────────────────────────────
 function submitEquation(text, source) {
-    micStatus.textContent = 'Processing…';
+    micStatus.textContent = source === 'voice'
+        ? `Heard: "${text}" · Processing…`
+        : 'Processing…';
 
     fetch('/process_data', {
         method: 'POST',
@@ -128,7 +130,7 @@ function submitEquation(text, source) {
     })
     .then(response => response.json())
     .then(data => {
-        micStatus.textContent = '';
+        micStatus.textContent = source === 'voice' ? `Heard: "${text}"` : '';
         if (data.output_data === 'please enter again') {
             speak('Could not understand that equation, please try again.');
             return;
@@ -168,7 +170,7 @@ eqInput.addEventListener('keydown', e => {
 
 // ── Voice input ───────────────────────────────────────────────
 const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
-recognition.interimResults = false;
+recognition.interimResults = true;
 recognition.continuous     = false;
 
 // Left-click → start
@@ -210,7 +212,9 @@ recognition.onstart = () => {
 
 recognition.onend = () => {
     micZone.classList.remove('active');
-    micStatus.textContent = '';
+    if (micStatus.textContent === 'Listening…') {
+        micStatus.textContent = '';
+    }
 };
 
 recognition.onerror = (e) => {
@@ -222,8 +226,19 @@ recognition.onerror = (e) => {
 };
 
 recognition.onresult = event => {
-    const transcript = event.results[event.results.length - 1][0].transcript.trim();
-    console.log('Heard:', transcript);
-    micStatus.textContent = `"${transcript}"`;
-    submitEquation(transcript, 'voice');
+    let transcript = '';
+    for (let i = 0; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+    }
+    transcript = transcript.trim();
+    if (!transcript) return;
+
+    micStatus.textContent = `Heard: "${transcript}"`;
+    eqInput.value = transcript;
+
+    const lastResult = event.results[event.results.length - 1];
+    if (lastResult.isFinal) {
+        console.log('Heard:', transcript);
+        submitEquation(transcript, 'voice');
+    }
 };

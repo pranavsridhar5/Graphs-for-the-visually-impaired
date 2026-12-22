@@ -2,7 +2,7 @@ import re
 import logging
 
 from asteval import Interpreter as _AEval
-from sympy import symbols
+from sympy import Expr, Function, S, csc as _sympy_csc, symbols
 from sympy.parsing.sympy_parser import (
     parse_expr,
     standard_transformations,
@@ -14,6 +14,10 @@ log = logging.getLogger(__name__)
 
 _WORD_MAP = [
     # trig
+    (r"\bcosecant\b",                       "csc"),
+    (r"\bcosec\b",                          "csc"),
+    (r"\bsecant\b",                         "sec"),
+    (r"\bcotangent\b",                      "cot"),
     (r"\bsine?\b",                          "sin"),
     (r"\bcosine?\b",                        "cos"),
     (r"\btangent\b",                        "tan"),
@@ -33,17 +37,23 @@ _WORD_MAP = [
     (r"\bsqrt\b",                           "sqrt"),
     (r"\bcube\s+root\s+of\b",               "cbrt"),
     (r"\bto\s+the\s+power\s+of\b",          "**"),
+    (r"\bto\s+the\s+power\b",               "**"),
     (r"\braise[d]?\s+to\b",                 "**"),
     (r"\bsquared\b",                        "**2"),
+    (r"\bsquare\b",                         "**2"),
     (r"\bcubed\b",                          "**3"),
+    (r"\bcube\b",                           "**3"),
+    (r"\bto\s+the\s+(\d+)(?:st|nd|rd|th)\s+power\b", r"**\1"),
     (r"\bto\s+the\s+(\w+)\s+power\b",       r"**\1"),
+    (r"\bto\s+the\b",                       "**"),
     (r"\^",                                 "**"),
     # absolute value
-    (r"\babs(?:olute)?\s+value\s+of\b",     "Abs"),
+    (r"\babs(?:olute)?\s+value\s+of\b",     "abs"),
     # arithmetic words
     (r"\bplus\b",                           "+"),
     (r"\bminus\b",                          "-"),
     (r"\btimes\b",                          "*"),
+    (r"\binto\b",                           "*"),
     (r"\bmultiplied\s+by\b",               "*"),
     (r"\bdivided\s+by\b",                   "/"),
     (r"\bover\b",                           "/"),
@@ -81,9 +91,31 @@ def _number_words_to_digits(text: str) -> str:
         return text
 
 
+def _strip_noise(text: str) -> str:
+    """Remove speech punctuation and leading command/equation prefixes."""
+    cleaned = text.strip()
+    # Strip speech punctuation (keep decimal points inside numbers)
+    cleaned = re.sub(r"[?!,;:]", " ", cleaned)
+    cleaned = re.sub(r"(?<!\d)\.|\.(?!\d)", "", cleaned)
+    # Strip leading spoken prefixes like "plot ...", "y = ...", "y equals ...", "f(x) = ..."
+    cleaned = re.sub(
+        r"^(?:(?:please\s+)?(?:plot|graph|draw|show(?:\s+me)?)\s+)+",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        r"^(?:y|f\s*\(\s*x\s*\)|f\s+of\s+x)\s*(?:=|equals)\s*",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    return cleaned.strip()
+
+
 def _word_normalise(text: str) -> str:
     """Apply the lookup table and tidy up spacing/brackets."""
-    result = text.lower().strip()
+    result = _strip_noise(text).lower()
 
     result = _number_words_to_digits(result)
 
@@ -93,7 +125,7 @@ def _word_normalise(text: str) -> str:
     result = re.sub(r"\s{2,}", " ", result).strip()
 
     result = re.sub(
-        r"\b(sin|cos|tan|asin|acos|atan|log|log10|exp|sqrt|cbrt|Abs)"
+        r"\b(sin|cos|tan|cot|sec|csc|cosec|asin|acos|atan|log|log10|exp|sqrt|cbrt|abs|Abs)"
         r"\s+([a-z0-9_\(][^\s]*)",
         r"\1(\2)",
         result,
@@ -102,8 +134,8 @@ def _word_normalise(text: str) -> str:
     # Remove spaces around operators
     result = re.sub(r"\s*([\+\-\*\/\%\(\)])\s*", r"\1", result)
 
-    # "2x" or "3sin" → "2*x", "3*sin"
-    result = re.sub(r"(\d)([a-zA-Z\(])", r"\1*\2", result)
+    # "2x" or "3sin" → "2*x", "3*sin" (avoid splitting identifiers like log10(x))
+    result = re.sub(r"(?<![a-zA-Z_\d])(\d+)([a-zA-Z\(])", r"\1*\2", result)
 
     log.debug("Word-normalised: %r", result)
     return result
@@ -121,14 +153,26 @@ def _sympy_parse(expr_str: str) -> str | None:
     Try to parse expr_str with SymPy.
     Returns a Python-evaluable string, or None on failure.
     """
-    x = symbols("x")
+    x, e = symbols("x e")
+    local_dict = {
+        "x": x,
+        "e": e,
+        "cosec": _sympy_csc,
+        "log10": Function("log10"),
+        "cbrt": lambda v: v ** (S.One / 3),
+    }
     try:
         parsed = parse_expr(
             expr_str,
-            local_dict={"x": x},
+            local_dict=local_dict,
             transformations=_SYMPY_TRANSFORMS,
         )
-        result = str(parsed)
+        if not isinstance(parsed, Expr):
+            return None
+        if parsed.free_symbols - {x, e}:
+            log.debug("SymPy found unexpected symbols in %r: %s", expr_str, parsed.free_symbols)
+            return None
+        result = re.sub(r"\bAbs\b", "abs", str(parsed))
         log.debug("SymPy parsed %r → %r", expr_str, result)
         return result
     except Exception as exc:
@@ -234,9 +278,10 @@ def nlpdes(text: str) -> str:
         except Exception:
             domain_desc = "all real numbers"
 
+        from graph1 import make_interpreter
         x_vals = np.linspace(-10, 10, 2000)
         y_vals = []
-        aeval = _AEval()
+        aeval = make_interpreter()
         for xv in x_vals:
             aeval.symtable['x'] = xv
             yv = aeval(text)

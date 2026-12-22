@@ -6,8 +6,8 @@ A web application that helps visually impaired users understand mathematical gra
 
 ## How it works
 
-1. The user enters a Python math expression (e.g. `sin(x) + x**2`) via text, or speaks one naturally (e.g. "sine x plus x squared") using the microphone.
-2. Text input is evaluated directly. Voice input is converted to a Python expression via a word-normalisation and SymPy parsing pipeline, with a local LLM as a fallback.
+1. The user enters a math expression (e.g. `sin(x) + x**2` or `Sin X`) via text, or speaks one naturally (e.g. "sine x plus x squared") using the microphone.
+2. Both text and voice inputs are normalised and converted to a Python expression via a word-normalisation and SymPy parsing pipeline, with an optional local LLM fallback.
 3. The server evaluates the expression over the range [-10, 10], generates an interactive Plotly graph, and writes a WAV file whose amplitude encodes the y-values of the function.
 4. The browser displays the graph, reads out the domain and range description using the Web Speech API, then plays the sonification audio.
 
@@ -33,9 +33,10 @@ cd Graphs-for-the-visually-impaired
 **2. Create and activate a virtual environment**
 
 ```bash
-python3 -m venv gvenv
-source gvenv/bin/activate      # Linux / macOS
-gvenv\Scripts\activate.bat     # Windows
+python -m venv .venv
+source .venv/bin/activate        # Linux / macOS
+.venv\Scripts\Activate.ps1       # Windows (PowerShell)
+.venv\Scripts\activate.bat       # Windows (Command Prompt)
 ```
 
 **3. Install dependencies**
@@ -58,24 +59,31 @@ Open `http://127.0.0.1:5000` in a browser.
 
 ### Text input
 
-Type any Python-evaluable math expression in the input box at the top and press Run or Enter. The variable must be `x`. Examples:
+Type any Python-evaluable or informal math expression in the input box at the top and press Run or Enter. The variable must be `x`. Examples:
 
 ```
 sin(x) + cos(x)
+Sin X
+x^2 + 2x - 1
 x**3 - x
 log(x)
-x - int(x)
+log10(x)
+cot(x) + sec(x)
+abs(x)
 1 / (1 + exp(-x))
 ```
 
 ### Voice input
 
-Left-click anywhere in the large mic area to start recording. Right-click (or speak and pause) to stop. Speak the expression naturally:
+Left-click in the mic area (or hold Space) to start recording; right-click (or release Space, or pause) to stop. Recognized speech is displayed in real time as you speak, both below the mic icon and in the top input box. Speak the expression naturally:
 
 - "sine x plus cosine x"
-- "x squared minus two x plus one"
-- "log of x"
-- "x to the power of three"
+- "x square minus two x plus 3"
+- "x into cos x"
+- "x to the power 7 plus x minus 3"
+- "cot x", "sec x", "cosec x"
+- "log base 10 of x"
+- "absolute value of x"
 
 The spoken input is converted to a Python expression before being processed.
 
@@ -83,10 +91,10 @@ The spoken input is converted to a Python expression before being processed.
 
 After submitting an equation:
 
-- The interactive graph appears below the top bar. Multiple equations can be overlaid — each is added as a new trace.
+- The interactive graph appears below the top bar.
 - The domain and range are read aloud by the browser's text-to-speech.
 - The sonification WAV plays automatically after the description finishes. It can also be replayed at any time using the play button on the result card.
-- Each result card shows the expression and can be removed with the x button.
+- Each result card shows the parsed expression and can be removed with the x button.
 
 ---
 

@@ -19,7 +19,9 @@ def handle_process_data():
     source = data.get('source', 'voice')
     log.info("Received input: %r (source=%s)", user_input, source)
     try:
-        expression = user_input if source == 'text' else nlp(user_input)
+        expression = nlp(user_input)
+        if expression == "please repeat again":
+            raise ValueError(f"Could not parse input {user_input!r}")
         description = nlpdes(expression)
         log.info("Expression: %r | Description: %r", expression, description)
         graph_data = run(expression)
